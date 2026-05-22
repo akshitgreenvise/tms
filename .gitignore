@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+backend/.env
+frontend/.env
+*.db
+node_modules/
+dist/
+.DS_Store
+desktop.ini

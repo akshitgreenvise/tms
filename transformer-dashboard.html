@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>TransformerIQ — Substation Intelligence Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=Syne:wght@600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --surface: #ffffff;
+    --surface-2: #f9fafb;
+    --border: #e4e7ec;
+    --border-light: #f0f2f5;
+    --text-primary: #0d1117;
+    --text-secondary: #5a6478;
+    --text-muted: #9aa3b2;
+    --accent: #1a56db;
+    --accent-light: #ebf0fe;
+    --accent-2: #0e9f6e;
+    --accent-2-light: #e8f8f3;
+    --warn: #d97706;
+    --warn-light: #fef3c7;
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+    --critical: #7c3aed;
+    --critical-light: #f5f3ff;
+    --good: #059669;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 16px rgba(0,0,0,0.08), 0 2px 6px rgba(0,0,0,0.04);
+    --shadow-lg: 0 12px 40px rgba(0,0,0,0.12);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text-primary); min-height:100vh; }
+
+  /* TOPBAR */
+  .topbar { background:var(--surface); border-bottom:1px solid var(--border); padding:0 28px; height:60px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:100; }
+  .logo { font-family:'Syne',sans-serif; font-weight:800; font-size:18px; color:var(--text-primary); display:flex; align-items:center; gap:8px; }
+  .logo-icon { width:30px; height:30px; background:var(--accent); border-radius:7px; display:flex; align-items:center; justify-content:center; }
+  .logo-icon svg { width:16px; height:16px; fill:white; }
+  .logo span { color:var(--accent); }
+  .topbar-center { display:flex; align-items:center; gap:6px; font-size:13px; color:var(--text-secondary); }
+  .substation-badge { background:var(--accent-light); color:var(--accent); padding:4px 10px; border-radius:20px; font-size:12px; font-weight:600; }
+  .topbar-right { display:flex; align-items:center; gap:16px; }
+  .live-badge { display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--good); }
+  .live-dot { width:7px; height:7px; background:var(--good); border-radius:50%; animation:pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
+  .timestamp { font-family:'DM Mono',monospace; font-size:11px; color:var(--text-muted); }
+  .btn-icon { width:34px; height:34px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--surface); display:flex; align-items:center; justify-content:center; cursor:pointer; color:var(--text-secondary); transition:all .15s; }
+  .btn-icon:hover { background:var(--bg); color:var(--text-primary); }
+  .notif-dot { position:relative; }
+  .notif-dot::after { content:'3'; position:absolute; top:-4px; right:-4px; background:var(--danger); color:white; font-size:9px; font-weight:700; width:15px; height:15px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; }
+
+  /* LAYOUT */
+  .main { display:grid; grid-template-columns:260px 1fr; min-height:calc(100vh - 60px); }
+  .sidebar { background:var(--surface); border-right:1px solid var(--border); padding:20px 0; overflow-y:auto; }
+  .content { padding:24px; overflow-y:auto; }
+
+  /* SIDEBAR */
+  .sidebar-section { padding:0 16px 16px; }
+  .sidebar-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; color:var(--text-muted); padding:0 8px 8px; }
+  .transformer-item { display:flex; align-items:center; gap:10px; padding:10px 10px; border-radius:var(--radius-sm); cursor:pointer; margin-bottom:2px; transition:all .15s; border:1px solid transparent; }
+  .transformer-item:hover { background:var(--bg); }
+  .transformer-item.active { background:var(--accent-light); border-color:rgba(26,86,219,0.15); }
+  .transformer-item.active .t-name { color:var(--accent); font-weight:600; }
+  .t-status-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; }
+  .t-info { flex:1; min-width:0; }
+  .t-name { font-size:13px; font-weight:500; color:var(--text-primary); }
+  .t-sub { font-size:11px; color:var(--text-muted); }
+  .t-score { font-family:'DM Mono',monospace; font-size:12px; font-weight:600; }
+  .dot-good { background:var(--good); }
+  .dot-warn { background:var(--warn); }
+  .dot-danger { background:var(--danger); }
+  .dot-critical { background:var(--critical); }
+  .score-good { color:var(--good); }
+  .score-warn { color:var(--warn); }
+  .score-danger { color:var(--danger); }
+
+  .sidebar-divider { height:1px; background:var(--border); margin:8px 16px 16px; }
+
+  .weather-card { margin:0 16px; background:linear-gradient(135deg,#1a56db,#1e40af); border-radius:var(--radius); padding:14px; color:white; }
+  .weather-title { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:1px; opacity:0.7; margin-bottom:8px; }
+  .weather-main { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .weather-temp { font-family:'Syne',sans-serif; font-size:28px; font-weight:700; }
+  .weather-icon { font-size:28px; }
+  .weather-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .weather-item { background:rgba(255,255,255,0.12); border-radius:6px; padding:6px 8px; }
+  .weather-item-label { font-size:9px; opacity:0.7; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; }
+  .weather-item-val { font-size:13px; font-weight:600; font-family:'DM Mono',monospace; }
+
+  /* STAT CARDS ROW */
+  .stats-row { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; margin-bottom:24px; }
+  .stat-card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:18px 20px; box-shadow:var(--shadow); }
+  .stat-label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-muted); margin-bottom:8px; }
+  .stat-value { font-family:'Syne',sans-serif; font-size:28px; font-weight:700; line-height:1; margin-bottom:4px; }
+  .stat-sub { font-size:12px; color:var(--text-secondary); }
+  .stat-card.accent .stat-value { color:var(--accent); }
+  .stat-card.good .stat-value { color:var(--good); }
+  .stat-card.warn .stat-value { color:var(--warn); }
+  .stat-card.danger .stat-value { color:var(--danger); }
+
+  /* GRID LAYOUT */
+  .dashboard-grid { display:grid; grid-template-columns:1fr 1fr 380px; gap:16px; margin-bottom:20px; }
+  .dashboard-grid-bottom { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+
+  /* CARDS */
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); overflow:hidden; }
+  .card-header { padding:16px 20px; border-bottom:1px solid var(--border-light); display:flex; align-items:center; justify-content:space-between; }
+  .card-title { font-family:'Syne',sans-serif; font-size:14px; font-weight:700; color:var(--text-primary); }
+  .card-sub { font-size:11px; color:var(--text-muted); margin-top:1px; }
+  .card-body { padding:20px; }
+  .card-tag { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; padding:3px 8px; border-radius:20px; }
+  .tag-live { background:var(--accent-2-light); color:var(--accent-2); }
+  .tag-ai { background:var(--critical-light); color:var(--critical); }
+  .tag-alert { background:var(--danger-light); color:var(--danger); }
+
+  /* HEALTH GAUGE */
+  .health-container { display:flex; flex-direction:column; align-items:center; padding:8px 0; }
+  .gauge-wrap { position:relative; width:200px; height:110px; overflow:hidden; }
+  .gauge-svg { width:200px; height:110px; }
+  .gauge-score { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); text-align:center; }
+  .gauge-num { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; line-height:1; }
+  .gauge-label { font-size:10px; color:var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:0.5px; }
+  .health-status { margin-top:10px; font-size:13px; font-weight:600; padding:4px 14px; border-radius:20px; }
+
+  /* SENSOR GRID */
+  .sensor-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .sensor-tile { background:var(--surface-2); border:1px solid var(--border-light); border-radius:var(--radius-sm); padding:12px; }
+  .sensor-tile-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.7px; color:var(--text-muted); margin-bottom:4px; }
+  .sensor-tile-val { font-family:'DM Mono',monospace; font-size:20px; font-weight:600; line-height:1; }
+  .sensor-tile-unit { font-size:11px; color:var(--text-muted); margin-top:2px; }
+  .sensor-bar { height:3px; border-radius:2px; background:var(--border); margin-top:8px; overflow:hidden; }
+  .sensor-bar-fill { height:100%; border-radius:2px; transition:width 0.5s ease; }
+  .bar-good { background:var(--good); }
+  .bar-warn { background:var(--warn); }
+  .bar-danger { background:var(--danger); }
+
+  /* FAULT PREDICTION */
+  .fault-list { display:flex; flex-direction:column; gap:8px; }
+  .fault-item { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:var(--radius-sm); border:1px solid var(--border-light); background:var(--surface-2); }
+  .fault-prob-bar { flex:1; height:6px; background:var(--border); border-radius:3px; overflow:hidden; }
+  .fault-prob-fill { height:100%; border-radius:3px; }
+  .fault-name { font-size:12px; font-weight:500; width:160px; flex-shrink:0; }
+  .fault-pct { font-family:'DM Mono',monospace; font-size:12px; font-weight:600; width:38px; text-align:right; }
+
+  /* ALERTS */
+  .alert-list { display:flex; flex-direction:column; gap:6px; max-height:320px; overflow-y:auto; }
+  .alert-item { display:flex; gap:10px; padding:10px 12px; border-radius:var(--radius-sm); border-left:3px solid; }
+  .alert-critical { background:var(--critical-light); border-color:var(--critical); }
+  .alert-danger { background:var(--danger-light); border-color:var(--danger); }
+  .alert-warn { background:var(--warn-light); border-color:var(--warn); }
+  .alert-info { background:var(--accent-light); border-color:var(--accent); }
+  .alert-icon { font-size:14px; flex-shrink:0; padding-top:1px; }
+  .alert-content { flex:1; }
+  .alert-title { font-size:12px; font-weight:600; color:var(--text-primary); margin-bottom:2px; }
+  .alert-desc { font-size:11px; color:var(--text-secondary); line-height:1.4; }
+  .alert-time { font-family:'DM Mono',monospace; font-size:10px; color:var(--text-muted); margin-top:3px; }
+  .alert-action { font-size:11px; font-weight:600; color:var(--accent); cursor:pointer; margin-top:4px; }
+
+  /* PHASE PANEL */
+  .phase-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px; }
+  .phase-card { border-radius:var(--radius-sm); padding:12px; text-align:center; border:1px solid var(--border-light); }
+  .phase-r { background:linear-gradient(135deg,#fef2f2,#fff); border-color:#fecaca; }
+  .phase-y { background:linear-gradient(135deg,#fffbeb,#fff); border-color:#fde68a; }
+  .phase-b { background:linear-gradient(135deg,#eff6ff,#fff); border-color:#bfdbfe; }
+  .phase-label { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:1px; margin-bottom:8px; }
+  .phase-r .phase-label { color:#dc2626; }
+  .phase-y .phase-label { color:#d97706; }
+  .phase-b .phase-label { color:#2563eb; }
+  .phase-val { font-family:'DM Mono',monospace; font-size:18px; font-weight:700; margin-bottom:2px; }
+  .phase-unit { font-size:10px; color:var(--text-muted); }
+  .phase-divider { height:1px; background:var(--border); margin:8px 0; }
+  .phase-v { font-family:'DM Mono',monospace; font-size:14px; font-weight:600; }
+
+  /* TRANSFORMER TABLE */
+  .fleet-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .fleet-table th { text-align:left; font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-muted); padding:8px 12px; border-bottom:2px solid var(--border); }
+  .fleet-table td { padding:10px 12px; border-bottom:1px solid var(--border-light); vertical-align:middle; }
+  .fleet-table tr:hover td { background:var(--surface-2); }
+  .fleet-table tr:last-child td { border-bottom:none; }
+  .health-pill { display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:20px; font-size:11px; font-weight:600; }
+  .pill-good { background:var(--accent-2-light); color:var(--good); }
+  .pill-warn { background:var(--warn-light); color:var(--warn); }
+  .pill-danger { background:var(--danger-light); color:var(--danger); }
+  .pill-critical { background:var(--critical-light); color:var(--critical); }
+
+  /* MINI CHART */
+  .mini-chart-wrap { height:60px; }
+
+  /* ACTIONS PANEL */
+  .action-list { display:flex; flex-direction:column; gap:8px; }
+  .action-item { display:flex; gap:12px; align-items:flex-start; padding:12px; border-radius:var(--radius-sm); border:1px solid var(--border); background:var(--surface-2); cursor:pointer; transition:all .15s; }
+  .action-item:hover { border-color:var(--accent); background:var(--accent-light); }
+  .action-num { width:22px; height:22px; border-radius:50%; background:var(--accent); color:white; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .action-num.warn { background:var(--warn); }
+  .action-num.danger { background:var(--danger); }
+  .action-body { flex:1; }
+  .action-title { font-size:12px; font-weight:600; color:var(--text-primary); margin-bottom:2px; }
+  .action-desc { font-size:11px; color:var(--text-secondary); line-height:1.4; }
+  .action-due { font-size:10px; font-weight:600; color:var(--text-muted); margin-top:4px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:2px; }
+
+  /* MODAL */
+  .modal-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:200; align-items:center; justify-content:center; }
+  .modal-overlay.open { display:flex; }
+  .modal { background:var(--surface); border-radius:var(--radius); width:520px; max-height:80vh; overflow-y:auto; box-shadow:var(--shadow-lg); }
+  .modal-header { padding:20px 24px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+  .modal-title { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; }
+  .modal-close { width:28px; height:28px; border-radius:6px; background:var(--bg); border:1px solid var(--border); cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:14px; }
+  .modal-body { padding:24px; }
+  .modal-section { margin-bottom:20px; }
+  .modal-section-title { font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.8px; color:var(--text-muted); margin-bottom:10px; }
+  .json-view { background:var(--text-primary); color:#a8ff78; font-family:'DM Mono',monospace; font-size:11px; padding:14px; border-radius:var(--radius-sm); line-height:1.6; overflow-x:auto; }
+  .json-key { color:#79c0ff; }
+  .json-str { color:#a8ff78; }
+  .json-num { color:#ffa657; }
+  .json-bool { color:#ff7b72; }
+
+  /* FOOTER */
+  .security-footer { display:flex; align-items:center; gap:20px; padding:12px 24px; background:var(--surface); border-top:1px solid var(--border); font-size:11px; color:var(--text-muted); }
+  .sec-badge { display:flex; align-items:center; gap:5px; font-weight:600; }
+  .sec-icon { font-size:12px; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+    </div>
+    Transformer<span>IQ</span>
+  </div>
+  <div class="topbar-center">
+    <span class="substation-badge">🏭 Substation Alpha — 220kV/66kV</span>
+    <span style="color:var(--text-muted)">·</span>
+    <span>Grid Zone: North-East Feeder</span>
+  </div>
+  <div class="topbar-right">
+    <div class="live-badge"><div class="live-dot"></div> LIVE</div>
+    <div class="timestamp" id="ts">--:--:--</div>
+    <div class="btn-icon notif-dot" onclick="document.getElementById('alertModal').classList.add('open')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+    </div>
+    <div class="btn-icon" onclick="document.getElementById('jsonModal').classList.add('open')">
+      <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Fleet — 6 Units</div>
+      <div id="transformer-list"></div>
+    </div>
+    <div class="sidebar-divider"></div>
+    <div class="sidebar-section">
+      <div class="sidebar-label">Ambient Conditions</div>
+      <div class="weather-card">
+        <div class="weather-title">🌡️ Weather Station</div>
+        <div class="weather-main">
+          <div class="weather-temp" id="w-temp">34°C</div>
+          <div class="weather-icon" id="w-icon">⛅</div>
+        </div>
+        <div class="weather-grid">
+          <div class="weather-item"><div class="weather-item-label">Humidity</div><div class="weather-item-val" id="w-hum">68%</div></div>
+          <div class="weather-item"><div class="weather-item-label">Wind</div><div class="weather-item-val" id="w-wind">12 km/h</div></div>
+          <div class="weather-item"><div class="weather-item-label">Pressure</div><div class="weather-item-val" id="w-press">1012 hPa</div></div>
+          <div class="weather-item"><div class="weather-item-label">Heat Index</div><div class="weather-item-val" id="w-hi">41°C</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <div class="content">
+    <!-- STATS ROW -->
+    <div class="stats-row">
+      <div class="stat-card good">
+        <div class="stat-label">Fleet Health Avg</div>
+        <div class="stat-value" id="stat-health">--</div>
+        <div class="stat-sub" id="stat-health-sub">across 6 transformers</div>
+      </div>
+      <div class="stat-card warn">
+        <div class="stat-label">Active Alerts</div>
+        <div class="stat-value" id="stat-alerts">--</div>
+        <div class="stat-sub">2 critical · 1 warning</div>
+      </div>
+      <div class="stat-card accent">
+        <div class="stat-label">Total Load</div>
+        <div class="stat-value" id="stat-load">--</div>
+        <div class="stat-sub" id="stat-load-sub">MVA combined output</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-label">Predicted Fault (24h)</div>
+        <div class="stat-value" id="stat-fault">--</div>
+        <div class="stat-sub" id="stat-fault-sub">risk probability</div>
+      </div>
+    </div>
+
+    <!-- MAIN DASHBOARD GRID -->
+    <div class="dashboard-grid">
+
+      <!-- HEALTH SCORE + SENSORS -->
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Health Score</div><div class="card-sub" id="active-tx-label">Select a transformer</div></div>
+          <span class="card-tag tag-ai">AI Model</span>
+        </div>
+        <div class="card-body">
+          <div class="health-container">
+            <div class="gauge-wrap">
+              <svg class="gauge-svg" viewBox="0 0 200 110">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#dc2626"/>
+                    <stop offset="40%" stop-color="#d97706"/>
+                    <stop offset="70%" stop-color="#059669"/>
+                    <stop offset="100%" stop-color="#1a56db"/>
+                  </linearGradient>
+                </defs>
+                <path d="M 30 100 A 70 70 0 0 1 170 100" fill="none" stroke="#e4e7ec" stroke-width="14" stroke-linecap="round"/>
+                <path id="gauge-arc" d="M 30 100 A 70 70 0 0 1 170 100" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round" stroke-dasharray="219" stroke-dashoffset="0"/>
+                <circle id="gauge-needle" cx="100" cy="100" r="6" fill="#0d1117"/>
+              </svg>
+              <div class="gauge-score">
+                <div class="gauge-num" id="gauge-num" style="color:var(--good)">--</div>
+                <div class="gauge-label">/100</div>
+              </div>
+            </div>
+            <div class="health-status" id="health-status-badge" style="background:var(--accent-2-light);color:var(--good)">Healthy</div>
+          </div>
+          <div style="margin-top:16px">
+            <div class="sensor-grid" id="sensor-grid">
+              <!-- filled by JS -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PHASE CURRENTS & VOLTAGES -->
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">RYB Phase Monitor</div><div class="card-sub">Current · Voltage · Imbalance</div></div>
+          <span class="card-tag tag-live">Live</span>
+        </div>
+        <div class="card-body">
+          <div class="phase-grid" id="phase-grid">
+            <!-- filled by JS -->
+          </div>
+          <div style="margin-top:16px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:8px;">Phase Imbalance Trend</div>
+            <div style="height:80px;"><canvas id="phaseChart"></canvas></div>
+          </div>
+          <div style="margin-top:14px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px;">
+            <div style="text-align:center; padding:8px; background:var(--surface-2); border-radius:var(--radius-sm); border:1px solid var(--border-light);">
+              <div style="font-size:10px;color:var(--text-muted);font-weight:600;">POWER FACTOR</div>
+              <div class="sensor-tile-val" id="pf-val" style="font-size:16px;margin-top:4px;">0.94</div>
+            </div>
+            <div style="text-align:center; padding:8px; background:var(--surface-2); border-radius:var(--radius-sm); border:1px solid var(--border-light);">
+              <div style="font-size:10px;color:var(--text-muted);font-weight:600;">FREQUENCY</div>
+              <div class="sensor-tile-val" id="freq-val" style="font-size:16px;margin-top:4px;">49.9 Hz</div>
+            </div>
+            <div style="text-align:center; padding:8px; background:var(--surface-2); border-radius:var(--radius-sm); border:1px solid var(--border-light);">
+              <div style="font-size:10px;color:var(--text-muted);font-weight:600;">LOAD %</div>
+              <div class="sensor-tile-val" id="load-pct-val" style="font-size:16px;margin-top:4px;">72%</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ALERTS + ACTIONS -->
+      <div class="card" style="display:flex;flex-direction:column;">
+        <div class="card-header">
+          <div><div class="card-title">Active Alerts</div><div class="card-sub">Real-time fault triggers</div></div>
+          <span class="card-tag tag-alert">3 Open</span>
+        </div>
+        <div class="card-body" style="flex:1;padding:12px;">
+          <div class="alert-list" id="alert-list"></div>
+        </div>
+        <div style="border-top:1px solid var(--border-light);padding:12px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:8px;">Recommended Actions</div>
+          <div class="action-list" id="action-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- BOTTOM GRID -->
+    <div class="dashboard-grid-bottom">
+      <!-- FAULT PREDICTION -->
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Fault Prediction Model</div><div class="card-sub">ML probability — next 24h window</div></div>
+          <span class="card-tag tag-ai">AI Inference</span>
+        </div>
+        <div class="card-body">
+          <div class="fault-list" id="fault-list"></div>
+          <div style="margin-top:16px;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--text-muted);margin-bottom:8px;">Thermal Trend — 1 Hour</div>
+            <div style="height:80px;"><canvas id="thermalChart"></canvas></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FLEET TABLE -->
+      <div class="card">
+        <div class="card-header">
+          <div><div class="card-title">Fleet Overview</div><div class="card-sub">All transformers — substation view</div></div>
+          <span class="card-tag tag-live">6 Units</span>
+        </div>
+        <div class="card-body" style="padding:0;">
+          <table class="fleet-table" id="fleet-table">
+            <thead>
+              <tr>
+                <th>Unit</th>
+                <th>Health</th>
+                <th>Winding °C</th>
+                <th>Oil Lvl</th>
+                <th>Load</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="fleet-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SECURITY FOOTER -->
+<div class="security-footer">
+  <div class="sec-badge"><span class="sec-icon">🔒</span> TLS 1.3 Encrypted</div>
+  <div class="sec-badge"><span class="sec-icon">🛡️</span> JWT Auth Active</div>
+  <div class="sec-badge"><span class="sec-icon">📋</span> Audit Logging ON</div>
+  <div class="sec-badge"><span class="sec-icon">🔐</span> AES-256 at Rest</div>
+  <div class="sec-badge"><span class="sec-icon">👤</span> RBAC: Engineer View</div>
+  <div style="margin-left:auto; font-family:'DM Mono',monospace;">Session: eng_vikas@substationA · Expires: 28m</div>
+</div>
+
+<!-- JSON MODAL -->
+<div class="modal-overlay" id="jsonModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📦 Live Sensor JSON Payload</div>
+      <div class="modal-close" onclick="document.getElementById('jsonModal').classList.remove('open')">✕</div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-section">
+        <div class="modal-section-title">MQTT Topic: substation/alpha/tx01/sensors</div>
+        <div class="json-view" id="json-display">Loading...</div>
+      </div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:12px;">Data refreshes every 5 seconds · Ingested via MQTT Broker → FastAPI → InfluxDB</div>
+    </div>
+  </div>
+</div>
+
+<!-- ALERT MODAL -->
+<div class="modal-overlay" id="alertModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">🔔 Alert Center</div>
+      <div class="modal-close" onclick="document.getElementById('alertModal').classList.remove('open')">✕</div>
+    </div>
+    <div class="modal-body">
+      <div id="modal-alert-list"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA MODEL ─────────────────────────────────────────────────────────────────
+const TRANSFORMERS = [
+  { id:'TX-01', name:'Transformer 01', cap:'40 MVA', voltage:'220kV/66kV', age:8  },
+  { id:'TX-02', name:'Transformer 02', cap:'40 MVA', voltage:'220kV/66kV', age:12 },
+  { id:'TX-03', name:'Transformer 03', cap:'25 MVA', voltage:'66kV/11kV',  age:5  },
+  { id:'TX-04', name:'Transformer 04', cap:'25 MVA', voltage:'66kV/11kV',  age:15 },
+  { id:'TX-05', name:'Transformer 05', cap:'63 MVA', voltage:'220kV/33kV', age:3  },
+  { id:'TX-06', name:'Transformer 06', cap:'63 MVA', voltage:'220kV/33kV', age:18 },
+];
+
+// Baseline sensor data per transformer (will jitter on update)
+const BASE = [
+  { health:88, lugTemp:62,  windingTemp:78,  oilLevel:94, oilTemp:55, phaseR_I:210, phaseY_I:215, phaseB_I:208, phaseR_V:65.8, phaseY_V:65.7, phaseB_V:65.9, load:72, faults:[3,5,8,12,2],  status:'good'     },
+  { health:71, lugTemp:74,  windingTemp:95,  oilLevel:82, oilTemp:68, phaseR_I:245, phaseY_I:240, phaseB_I:255, phaseR_V:64.9, phaseY_V:65.1, phaseB_V:64.7, load:85, faults:[15,22,8,5,4],  status:'warn'     },
+  { health:92, lugTemp:55,  windingTemp:68,  oilLevel:97, oilTemp:48, phaseR_I:165, phaseY_I:167, phaseB_I:163, phaseR_V:10.9, phaseY_V:11.0, phaseB_V:10.9, load:58, faults:[2,4,3,8,1],   status:'good'     },
+  { health:52, lugTemp:88,  windingTemp:112, oilLevel:71, oilTemp:82, phaseR_I:195, phaseY_I:210, phaseB_I:185, phaseR_V:10.4, phaseY_V:10.7, phaseB_V:10.2, load:91, faults:[42,35,18,22,9], status:'danger'   },
+  { health:96, lugTemp:48,  windingTemp:61,  oilLevel:99, oilTemp:44, phaseR_I:320, phaseY_I:318, phaseB_I:322, phaseR_V:33.1, phaseY_V:33.0, phaseB_V:33.1, load:64, faults:[1,2,1,3,1],   status:'good'     },
+  { health:34, lugTemp:102, windingTemp:128, oilLevel:58, oilTemp:95, phaseR_I:285, phaseY_I:270, phaseB_I:302, phaseR_V:31.8, phaseY_V:32.2, phaseB_V:31.5, load:98, faults:[68,55,42,38,19], status:'critical' },
+];
+
+const FAULT_NAMES = ['Winding Insulation Degradation','Overheating Risk','Oil Contamination','Phase Imbalance','Bushing Failure'];
+const STATUS_MAP = { good:'Healthy', warn:'Caution', danger:'Warning', critical:'Critical' };
+const STATUS_CLASS = { good:'pill-good', warn:'pill-warn', danger:'pill-danger', critical:'pill-critical' };
+const STATUS_DOT = { good:'dot-good', warn:'dot-warn', danger:'dot-danger', critical:'dot-critical' };
+const SCORE_CLASS = { good:'score-good', warn:'score-warn', danger:'score-danger', critical:'score-danger' };
+
+let activeIdx = 0;
+let phaseHistory = Array.from({length:20},()=>({r:210,y:215,b:208}));
+let thermalHistory = Array.from({length:20},()=>78);
+let phaseChart, thermalChart;
+
+function jitter(val, range=3) { return +(val + (Math.random()-0.5)*range*2).toFixed(1); }
+function clamp(val,min,max) { return Math.min(max,Math.max(min,val)); }
+
+function getLiveSensors(idx) {
+  const b = BASE[idx];
+  return {
+    lugTemp:     clamp(jitter(b.lugTemp,2),   20, 120),
+    windingTemp: clamp(jitter(b.windingTemp,2),20, 140),
+    oilLevel:    clamp(jitter(b.oilLevel,0.5), 0, 100),
+    oilTemp:     clamp(jitter(b.oilTemp,1.5),  20, 110),
+    phaseR_I:    clamp(jitter(b.phaseR_I,3),   0, 500),
+    phaseY_I:    clamp(jitter(b.phaseY_I,3),   0, 500),
+    phaseB_I:    clamp(jitter(b.phaseB_I,3),   0, 500),
+    phaseR_V:    clamp(jitter(b.phaseR_V,0.15),0, 250),
+    phaseY_V:    clamp(jitter(b.phaseY_V,0.15),0, 250),
+    phaseB_V:    clamp(jitter(b.phaseB_V,0.15),0, 250),
+    load:        clamp(jitter(b.load,1.5),      0, 100),
+    health:      clamp(jitter(b.health,1),      0, 100),
+    faults:      b.faults.map(f=>clamp(jitter(f,2),1,99)),
+  };
+}
+
+// ── TIMESTAMP ─────────────────────────────────────────────────────────────────
+function updateTimestamp() {
+  document.getElementById('ts').textContent = new Date().toLocaleTimeString('en-IN',{hour12:false});
+}
+
+// ── SIDEBAR ───────────────────────────────────────────────────────────────────
+function renderSidebar() {
+  const el = document.getElementById('transformer-list');
+  el.innerHTML = TRANSFORMERS.map((t,i) => {
+    const s = BASE[i];
+    return `<div class="transformer-item ${i===activeIdx?'active':''}" onclick="setActive(${i})">
+      <div class="t-status-dot ${STATUS_DOT[s.status]}"></div>
+      <div class="t-info">
+        <div class="t-name">${t.id}</div>
+        <div class="t-sub">${t.cap} · ${t.voltage}</div>
+      </div>
+      <div class="t-score ${SCORE_CLASS[s.status]}">${s.health}</div>
+    </div>`;
+  }).join('');
+}
+
+function setActive(idx) {
+  activeIdx = idx;
+  renderSidebar();
+  document.getElementById('active-tx-label').textContent = `${TRANSFORMERS[idx].id} — ${TRANSFORMERS[idx].cap} · Age: ${TRANSFORMERS[idx].age}yr`;
+  updateDashboard();
+}
+
+// ── HEALTH GAUGE ──────────────────────────────────────────────────────────────
+function updateGauge(score) {
+  const maxDash = 219;
+  const offset = maxDash - (score/100)*maxDash;
+  const arc = document.getElementById('gauge-arc');
+  arc.style.strokeDashoffset = offset;
+  document.getElementById('gauge-num').textContent = Math.round(score);
+  const badge = document.getElementById('health-status-badge');
+  const s = BASE[activeIdx].status;
+  const colors = {good:['#e8f8f3','#059669'],warn:['#fef3c7','#d97706'],danger:['#fef2f2','#dc2626'],critical:['#f5f3ff','#7c3aed']};
+  badge.style.background = colors[s][0]; badge.style.color = colors[s][1];
+  badge.textContent = STATUS_MAP[s];
+  document.getElementById('gauge-num').style.color = colors[s][1];
+}
+
+// ── SENSOR TILES ──────────────────────────────────────────────────────────────
+function barClass(val, warn, danger) { return val>=danger?'bar-danger':val>=warn?'bar-warn':'bar-good'; }
+function barPct(val,max) { return Math.min(100,Math.round((val/max)*100)); }
+
+function renderSensors(d) {
+  const tiles = [
+    {label:'Lug Temp', val:d.lugTemp.toFixed(1), unit:'°C', pct:barPct(d.lugTemp,120), cls:barClass(d.lugTemp,70,90)},
+    {label:'Winding Temp', val:d.windingTemp.toFixed(1), unit:'°C', pct:barPct(d.windingTemp,140), cls:barClass(d.windingTemp,90,110)},
+    {label:'Oil Level', val:d.oilLevel.toFixed(1), unit:'%', pct:d.oilLevel, cls:barClass(100-d.oilLevel,20,35)},
+    {label:'Oil Temp', val:d.oilTemp.toFixed(1), unit:'°C', pct:barPct(d.oilTemp,110), cls:barClass(d.oilTemp,65,80)},
+  ];
+  document.getElementById('sensor-grid').innerHTML = tiles.map(t=>`
+    <div class="sensor-tile">
+      <div class="sensor-tile-label">${t.label}</div>
+      <div class="sensor-tile-val">${t.val}</div>
+      <div class="sensor-tile-unit">${t.unit}</div>
+      <div class="sensor-bar"><div class="sensor-bar-fill ${t.cls}" style="width:${t.pct}%"></div></div>
+    </div>`).join('');
+}
+
+// ── PHASE PANEL ───────────────────────────────────────────────────────────────
+function renderPhase(d) {
+  const phases = [
+    {letter:'R',I:d.phaseR_I,V:d.phaseR_V,cls:'phase-r'},
+    {letter:'Y',I:d.phaseY_I,V:d.phaseY_V,cls:'phase-y'},
+    {letter:'B',I:d.phaseB_I,V:d.phaseB_V,cls:'phase-b'},
+  ];
+  document.getElementById('phase-grid').innerHTML = phases.map(p=>`
+    <div class="phase-card ${p.cls}">
+      <div class="phase-label">Phase ${p.letter}</div>
+      <div class="phase-val">${p.I.toFixed(0)}</div>
+      <div class="phase-unit">Amps</div>
+      <div class="phase-divider"></div>
+      <div class="phase-v">${p.V.toFixed(1)} kV</div>
+    </div>`).join('');
+  document.getElementById('pf-val').textContent = (0.90+Math.random()*0.08).toFixed(2);
+  document.getElementById('freq-val').textContent = (49.8+Math.random()*0.4).toFixed(1)+' Hz';
+  document.getElementById('load-pct-val').textContent = Math.round(d.load)+'%';
+}
+
+// ── FAULT PREDICTION ─────────────────────────────────────────────────────────
+function renderFaults(faults) {
+  document.getElementById('fault-list').innerHTML = faults.map((f,i)=>{
+    const pct = Math.round(f);
+    const color = pct>40?'var(--danger)':pct>20?'var(--warn)':'var(--good)';
+    return `<div class="fault-item">
+      <div class="fault-name" style="font-size:12px;">${FAULT_NAMES[i]}</div>
+      <div class="fault-prob-bar"><div class="fault-prob-fill" style="width:${pct}%;background:${color}"></div></div>
+      <div class="fault-pct" style="color:${color}">${pct}%</div>
+    </div>`;
+  }).join('');
+}
+
+// ── ALERTS ────────────────────────────────────────────────────────────────────
+const ALERT_POOL = [
+  {level:'critical', icon:'🔴', title:'TX-06: Critical Winding Overtemp', desc:'Winding temp 128°C exceeds 120°C threshold. Immediate de-loading recommended.', time:'2 min ago', action:'Initiate Emergency Cool-Down Protocol'},
+  {level:'danger',   icon:'🟠', title:'TX-04: Oil Level Low — 71%',       desc:'Oil level dropped 12% in 48 hours. Possible seal failure. Inspect immediately.', time:'14 min ago', action:'Schedule Inspection Today'},
+  {level:'warn',     icon:'🟡', title:'TX-02: Phase Imbalance Detected',   desc:'Phase B current 6% higher than R. Monitor for progression above 8%.', time:'31 min ago', action:'Check Load Distribution'},
+  {level:'info',     icon:'🔵', title:'TX-01: Scheduled Maintenance Due',  desc:'Oil filtration due in 7 days based on DGA trend. Plan downtime window.', time:'2 hrs ago',  action:'Schedule Maintenance Window'},
+  {level:'info',     icon:'🔵', title:'TX-06: RUL Estimate Updated',       desc:'Remaining useful life model revised to 14 months. Procurement recommended.', time:'3 hrs ago',  action:'Review Replacement Plan'},
+];
+const ACTIONS = [
+  {num:'1', cls:'danger',  title:'Emergency: De-load TX-06',          desc:'Winding temp critical. Reduce load to <60% until cooled.',     due:'⏱ Immediate'},
+  {num:'2', cls:'warn',    title:'Schedule TX-04 Oil Inspection',      desc:'Oil level trend indicates seal degradation. Physical check needed.', due:'📅 Within 24h'},
+  {num:'3', cls:'',        title:'Balance TX-02 Phase Load',           desc:'Redistribute loads to equalize RYB current within 5% tolerance.', due:'📅 This Week'},
+];
+
+function renderAlerts() {
+  const cls = {critical:'alert-critical',danger:'alert-danger',warn:'alert-warn',info:'alert-info'};
+  const html = ALERT_POOL.map(a=>`
+    <div class="alert-item ${cls[a.level]}">
+      <div class="alert-icon">${a.icon}</div>
+      <div class="alert-content">
+        <div class="alert-title">${a.title}</div>
+        <div class="alert-desc">${a.desc}</div>
+        <div class="alert-time">${a.time}</div>
+        <div class="alert-action">→ ${a.action}</div>
+      </div>
+    </div>`).join('');
+  document.getElementById('alert-list').innerHTML = html;
+  document.getElementById('modal-alert-list').innerHTML = html;
+}
+
+function renderActions() {
+  document.getElementById('action-list').innerHTML = ACTIONS.map(a=>`
+    <div class="action-item">
+      <div class="action-num ${a.cls}">${a.num}</div>
+      <div class="action-body">
+        <div class="action-title">${a.title}</div>
+        <div class="action-desc">${a.desc}</div>
+        <div class="action-due">${a.due}</div>
+      </div>
+    </div>`).join('');
+}
+
+// ── FLEET TABLE ───────────────────────────────────────────────────────────────
+function renderFleetTable() {
+  document.getElementById('fleet-tbody').innerHTML = TRANSFORMERS.map((t,i)=>{
+    const b = BASE[i];
+    const s = getLiveSensors(i);
+    return `<tr onclick="setActive(${i})" style="cursor:pointer">
+      <td><strong style="font-size:13px;">${t.id}</strong><br><span style="font-size:10px;color:var(--text-muted);">${t.cap}</span></td>
+      <td><span class="health-pill ${STATUS_CLASS[b.status]}">${Math.round(s.health)}</span></td>
+      <td><span style="font-family:'DM Mono',monospace;font-size:12px;">${s.windingTemp.toFixed(1)}°C</span></td>
+      <td><span style="font-family:'DM Mono',monospace;font-size:12px;">${s.oilLevel.toFixed(0)}%</span></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <div style="width:50px;height:5px;background:var(--border);border-radius:3px;overflow:hidden;">
+            <div style="height:100%;width:${Math.round(s.load)}%;background:${s.load>85?'var(--danger)':s.load>70?'var(--warn)':'var(--accent)'};border-radius:3px;"></div>
+          </div>
+          <span style="font-size:11px;font-family:'DM Mono',monospace;">${Math.round(s.load)}%</span>
+        </div>
+      </td>
+      <td><span class="health-pill ${STATUS_CLASS[b.status]}">${STATUS_MAP[b.status]}</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── STATS ROW ─────────────────────────────────────────────────────────────────
+function renderStats() {
+  const avgHealth = Math.round(BASE.reduce((a,b)=>a+b.health,0)/BASE.length);
+  const totalLoad = BASE.reduce((a,b,i)=>{
+    const cap = [40,40,25,25,63,63];
+    return a+(cap[i]*b.load/100);
+  },0);
+  const maxFault = Math.max(...BASE[activeIdx].faults);
+  document.getElementById('stat-health').textContent = avgHealth;
+  document.getElementById('stat-alerts').textContent = '3';
+  document.getElementById('stat-load').textContent = totalLoad.toFixed(0)+' MVA';
+  document.getElementById('stat-fault').textContent = maxFault+'%';
+}
+
+// ── JSON PAYLOAD ─────────────────────────────────────────────────────────────
+function updateJsonDisplay() {
+  const d = getLiveSensors(activeIdx);
+  const t = TRANSFORMERS[activeIdx];
+  const now = new Date().toISOString();
+  const payload = {
+    mqtt_topic: `substation/alpha/${t.id.toLowerCase().replace('-','')}/sensors`,
+    timestamp: now,
+    device_id: t.id,
+    firmware: "v2.4.1",
+    sensors: {
+      lug_temp_c: +d.lugTemp.toFixed(2),
+      winding_temp_c: +d.windingTemp.toFixed(2),
+      oil_level_pct: +d.oilLevel.toFixed(2),
+      oil_temp_c: +d.oilTemp.toFixed(2),
+      phase_R: { current_A: +d.phaseR_I.toFixed(1), voltage_kV: +d.phaseR_V.toFixed(2) },
+      phase_Y: { current_A: +d.phaseY_I.toFixed(1), voltage_kV: +d.phaseY_V.toFixed(2) },
+      phase_B: { current_A: +d.phaseB_I.toFixed(1), voltage_kV: +d.phaseB_V.toFixed(2) },
+      load_pct: +d.load.toFixed(1),
+      power_factor: +(0.90+Math.random()*0.08).toFixed(3),
+      frequency_hz: +(49.8+Math.random()*0.4).toFixed(2),
+    },
+    health_score: +d.health.toFixed(1),
+    weather: { ambient_temp_c: 34, humidity_pct: 68, wind_kmh: 12, heat_index_c: 41 },
+    security: { token_hash: "sha256:e3b0c44...", session: "eng_vikas@substationA" }
+  };
+  const j = JSON.stringify(payload, null, 2)
+    .replace(/"([^"]+)":/g, '<span class="json-key">"$1"</span>:')
+    .replace(/: "([^"]+)"/g, ': <span class="json-str">"$1"</span>')
+    .replace(/: (-?\d+\.?\d*)/g, ': <span class="json-num">$1</span>')
+    .replace(/: (true|false)/g, ': <span class="json-bool">$1</span>');
+  document.getElementById('json-display').innerHTML = j;
+}
+
+// ── CHARTS ────────────────────────────────────────────────────────────────────
+function initCharts() {
+  const phaseCtx = document.getElementById('phaseChart').getContext('2d');
+  phaseChart = new Chart(phaseCtx, {
+    type:'line',
+    data:{
+      labels: Array.from({length:20},(_,i)=>`-${20-i}s`),
+      datasets:[
+        {label:'R',data:phaseHistory.map(p=>p.r),borderColor:'#dc2626',borderWidth:1.5,pointRadius:0,tension:0.4,fill:false},
+        {label:'Y',data:phaseHistory.map(p=>p.y),borderColor:'#d97706',borderWidth:1.5,pointRadius:0,tension:0.4,fill:false},
+        {label:'B',data:phaseHistory.map(p=>p.b),borderColor:'#2563eb',borderWidth:1.5,pointRadius:0,tension:0.4,fill:false},
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{display:false}, y:{display:false} }, animation:{duration:200} }
+  });
+  const thermalCtx = document.getElementById('thermalChart').getContext('2d');
+  thermalChart = new Chart(thermalCtx, {
+    type:'line',
+    data:{
+      labels: Array.from({length:20},(_,i)=>`-${20-i}m`),
+      datasets:[{
+        label:'Winding °C',
+        data: thermalHistory,
+        borderColor:'#1a56db',
+        backgroundColor:'rgba(26,86,219,0.08)',
+        borderWidth:2, pointRadius:0, tension:0.4, fill:true
+      }]
+    },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}},
+      scales:{ x:{display:false}, y:{display:false} }, animation:{duration:200} }
+  });
+}
+
+function updateCharts(d) {
+  phaseHistory.push({r:d.phaseR_I,y:d.phaseY_I,b:d.phaseB_I});
+  if(phaseHistory.length>20) phaseHistory.shift();
+  phaseChart.data.datasets[0].data = phaseHistory.map(p=>p.r);
+  phaseChart.data.datasets[1].data = phaseHistory.map(p=>p.y);
+  phaseChart.data.datasets[2].data = phaseHistory.map(p=>p.b);
+  phaseChart.update();
+  thermalHistory.push(d.windingTemp);
+  if(thermalHistory.length>20) thermalHistory.shift();
+  thermalChart.data.datasets[0].data = thermalHistory;
+  thermalChart.update();
+}
+
+// ── WEATHER JITTER ────────────────────────────────────────────────────────────
+function updateWeather() {
+  document.getElementById('w-temp').textContent = (33+Math.random()*3).toFixed(0)+'°C';
+  document.getElementById('w-hum').textContent = (65+Math.random()*8).toFixed(0)+'%';
+  document.getElementById('w-wind').textContent = (10+Math.random()*6).toFixed(0)+' km/h';
+  document.getElementById('w-press').textContent = (1010+Math.random()*5).toFixed(0)+' hPa';
+  document.getElementById('w-hi').textContent = (39+Math.random()*4).toFixed(0)+'°C';
+}
+
+// ── MAIN UPDATE LOOP ──────────────────────────────────────────────────────────
+function updateDashboard() {
+  const d = getLiveSensors(activeIdx);
+  updateGauge(d.health);
+  renderSensors(d);
+  renderPhase(d);
+  renderFaults(d.faults);
+  updateCharts(d);
+  updateJsonDisplay();
+  renderFleetTable();
+  renderStats();
+}
+
+// ── INIT ──────────────────────────────────────────────────────────────────────
+renderSidebar();
+renderAlerts();
+renderActions();
+document.getElementById('active-tx-label').textContent = `${TRANSFORMERS[0].id} — ${TRANSFORMERS[0].cap} · Age: ${TRANSFORMERS[0].age}yr`;
+initCharts();
+updateDashboard();
+updateWeather();
+
+setInterval(()=>{
+  updateTimestamp();
+  updateDashboard();
+  renderSidebar();
+}, 3000);
+
+setInterval(updateWeather, 15000);
+updateTimestamp();
+</script>
+</body>
+</html>

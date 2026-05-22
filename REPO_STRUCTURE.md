@@ -1,0 +1,102 @@
+# TMS Repository Structure
+
+This document describes the complete file and folder structure for the TMS repository.
+
+- `.env.example`
+- `.env.cloud`
+- `.gitignore`
+- `Dockerfile`
+- `docker-compose.yml`
+- `README.md`
+- `requirements.txt`
+- `SENSOR_PIPELINE.md`
+- `transformer-dashboard.html`
+
+- `db/`
+  - `init.sql`
+
+- `backend/`
+  - `.env.example`
+  - `requirements.txt`
+  - `app/`
+    - `__init__.py`
+    - `main.py`
+    - `seed.py`
+    - `core/`
+      - `__init__.py`
+      - `config.py`
+      - `database.py`
+      - `dependencies.py`
+      - `org_access.py`
+      - `security.py`
+    - `models/`
+      - `__init__.py`
+      - `alert.py`
+      - `fault.py`
+      - `membership.py`
+      - `organization.py`
+      - `rbac.py`
+      - `recommended_action.py`
+      - `sensor.py`
+      - `substation.py`
+      - `transformer.py`
+      - `user.py`
+      - `weather.py`
+    - `modules/`
+      - `__init__.py`
+      - `actions/`
+        - `router.py`
+        - `schemas.py`
+      - `alerts/`
+        - `router.py`
+        - `schemas.py`
+      - `auth/`
+        - `router.py`
+        - `schemas.py`
+      - `dashboard/`
+        - `router.py`
+        - `schemas.py`
+      - `faults/`
+        - `router.py`
+        - `schemas.py`
+      - `sensors/`
+        - `router.py`
+        - `schemas.py`
+        - `service.py`
+      - `substations/`
+        - `router.py`
+        - `schemas.py`
+      - `transformers/`
+        - `router.py`
+        - `schemas.py`
+        - `service.py`
+      - `users/`
+        - `__init__.py`
+        - `router.py`
+        - `schemas.py`
+      - `weather/`
+        - `router.py`
+        - `schemas.py`
+    - `services/`
+      - `__init__.py`
+      - `sensor_simulator.py`
+
+- `frontend/`
+  - `.gitignore`
+  - `index.html`
+  - `package.json`
+  - `package-lock.json`
+  - `README.md`
+  - `vite.config.js`
+  - `src/`
+    - `api.js`
+    - `App.jsx`
+    - `main.jsx`
+    - `styles.css`
+
+- `services/`
+  - `__init__.py`
+  - `api.py`
+  - `config.py`
+  - `consumer.py`
+  - `producer.py`
